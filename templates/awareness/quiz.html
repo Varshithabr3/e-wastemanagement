@@ -35,6 +35,10 @@
         <h4 class="fw-bold text-dark mb-4" id="quizQuestionText">
           Loading question...
         </h4>
+        <div id="quizErrorBox" class="alert alert-danger d-none" role="alert">
+          <span id="quizErrorMessage"></span>
+          <button type="button" class="btn btn-sm btn-outline-danger ms-2 d-none" id="quizRetryBtn">Retry</button>
+        </div>
 
         <!-- Options Container -->
         <div id="quizOptionsContainer" class="mb-4">
@@ -70,6 +74,7 @@
           <div class="display-5 fw-bold text-success my-3" id="quizFinalScore">
             -- / 10
           </div>
+          <p class="fw-semibold text-success" id="quizFinalPercentage"></p>
 
           <!-- Certificate Form Input -->
           <div class="card bg-light border p-3 max-w-500 mx-auto text-start my-4 no-print" style="max-width: 480px;">
@@ -122,9 +127,9 @@
             <button onclick="window.print()" class="btn btn-success px-4 py-2">
               <i class="fa-solid fa-print me-2"></i> Print / Save Certificate PDF
             </button>
-            <a href="{{ url_for('quiz') }}" class="btn btn-outline-primary px-4 py-2">
+            <button type="button" class="btn btn-outline-primary px-4 py-2" id="quizRestartBtn">
               <i class="fa-solid fa-rotate-left me-2"></i> Retake Quiz
-            </a>
+            </button>
             <a href="{{ url_for('index') }}" class="btn btn-outline-secondary px-4 py-2">
               <i class="fa-solid fa-house me-2"></i> Home
             </a>

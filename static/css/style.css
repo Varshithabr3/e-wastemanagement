@@ -430,6 +430,7 @@ main {
 
 /* Quiz Card Styling */
 .quiz-option {
+  width: 100%;
   border: 2px solid #e2e8f0;
   border-radius: 12px;
   padding: 0.95rem 1.3rem;
@@ -439,6 +440,14 @@ main {
   display: flex;
   align-items: center;
   gap: 0.85rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.quiz-option:disabled {
+  cursor: default;
 }
 
 .quiz-option:hover {

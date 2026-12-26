@@ -15,8 +15,9 @@ from config import Config, SQLALCHEMY_DATABASE_URI, DB_ENGINE_LABEL
 from models import (
     Base, User, Admin, EwasteItem, CollectionRequest,
     RecyclingCentre, DisposalGuideline, AwarenessContent,
-    collection_request_items
+    QuizQuestion, collection_request_items
 )
+from quiz_data import DEFAULT_QUIZ_QUESTIONS
 
 app = Flask(__name__)
 app.config.from_object(Config)
@@ -27,6 +28,28 @@ os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 # Database Engine & Session
 engine = create_engine(SQLALCHEMY_DATABASE_URI, pool_pre_ping=True)
 db_session = scoped_session(sessionmaker(autocommit=False, autoflush=False, bind=engine))
+
+# Create only the additive quiz table; do not recreate or modify existing tables.
+Base.metadata.create_all(engine, tables=[QuizQuestion.__table__])
+existing_questions = {
+    question.question
+    for question in db_session.query(QuizQuestion.question).all()
+}
+questions_added = False
+for question_data in DEFAULT_QUIZ_QUESTIONS:
+    if question_data['question'] not in existing_questions:
+        db_session.add(QuizQuestion(
+            question=question_data['question'],
+            option_a=question_data['options'][0],
+            option_b=question_data['options'][1],
+            option_c=question_data['options'][2],
+            option_d=question_data['options'][3],
+            correct_option=question_data['answer'],
+            explanation=question_data['explanation']
+        ))
+        questions_added = True
+if questions_added:
+    db_session.commit()
 
 @app.teardown_appcontext
 def shutdown_session(exception=None):
@@ -193,6 +216,11 @@ def awareness():
 @app.route('/quiz')
 def quiz():
     return render_template('awareness/quiz.html')
+
+@app.route('/api/quiz/questions')
+def api_quiz_questions():
+    questions = db_session.query(QuizQuestion).order_by(QuizQuestion.id).limit(10).all()
+    return jsonify({'questions': [question.to_dict() for question in questions]})
 
 # ----------------------------------------------------------------------------
 # USER AUTHENTICATION & PROFILE
@@ -692,13 +720,17 @@ def admin_requests():
 @app.route('/admin/requests/update/<int:req_id>', methods=['POST'])
 @admin_required
 def admin_update_request(req_id):
+    wants_json = request.is_json or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
     req = db_session.get(CollectionRequest, req_id)
     if not req:
+        if wants_json:
+            return jsonify({'error': 'Request not found.'}), 404
         flash('Request not found.', 'danger')
         return redirect(url_for('admin_requests'))
 
-    new_status = request.form.get('status')
-    admin_notes = request.form.get('admin_notes', '').strip()
+    update_data = request.get_json(silent=True) if request.is_json else request.form
+    new_status = update_data.get('status') if update_data else None
+    admin_notes = (update_data.get('admin_notes') or '').strip() if update_data else ''
 
     if new_status in ['Pending', 'Approved', 'In Progress', 'Completed', 'Rejected']:
         req.status = new_status
@@ -716,8 +748,20 @@ def admin_update_request(req_id):
                 item.status = 'In Request'
 
         db_session.commit()
+        if wants_json:
+            return jsonify({
+                'message': f'Request {req.request_code} status updated to {new_status}.',
+                'request': {
+                    'id': req.id,
+                    'request_code': req.request_code,
+                    'status': req.status,
+                    'admin_notes': req.admin_notes or ''
+                }
+            })
         flash(f'Request {req.request_code} status updated to {new_status}.', 'success')
     else:
+        if wants_json:
+            return jsonify({'error': 'Invalid status provided.'}), 400
         flash('Invalid status provided.', 'warning')
 
     return redirect(url_for('admin_requests'))

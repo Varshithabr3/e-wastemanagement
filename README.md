@@ -57,13 +57,17 @@ cd ewaste_management_system
 
 3. Install Dependencies
 
-Install the dependencies required by your backend framework, if applicable.
+```powershell
+python -m pip install -r requirements.txt
+```
 
 4. Run the Application
 
-Start the application using the command appropriate for your backend framework.
+```powershell
+python app.py
+```
 
-Open the local URL displayed by your development server in a browser.
+Open http://127.0.0.1:5000 in a browser. The application uses MySQL when configured and available, with the existing SQLite database as a local fallback. On startup, it creates the additive `quiz_questions` table if needed and seeds the awareness quiz without deleting existing records.
 
 🎯 Project Objectives
 

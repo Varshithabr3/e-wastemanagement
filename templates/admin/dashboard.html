@@ -22,6 +22,7 @@
       </a>
     </div>
   </div>
+  <div id="requestUpdateMessage" class="alert alert-success d-none" role="status"></div>
 
   <!-- KPI Metric Summary Row -->
   <div class="row g-3 mb-4">
@@ -175,19 +176,23 @@
                   <td><span class="badge bg-secondary-subtle text-secondary">{{ req.items|length }} items</span></td>
                   <td>
                     {% if req.status == 'Pending' %}
-                      <span class="badge-status badge-status-pending">Pending</span>
+                      <span class="badge-status badge-status-pending" data-request-status-for="{{ req.id }}">Pending</span>
                     {% elif req.status == 'Approved' %}
-                      <span class="badge-status badge-status-approved">Approved</span>
+                      <span class="badge-status badge-status-approved" data-request-status-for="{{ req.id }}">Approved</span>
                     {% elif req.status == 'In Progress' %}
-                      <span class="badge-status badge-status-in-progress">In Progress</span>
+                      <span class="badge-status badge-status-in-progress" data-request-status-for="{{ req.id }}">In Progress</span>
                     {% elif req.status == 'Completed' %}
-                      <span class="badge-status badge-status-completed">Completed</span>
+                      <span class="badge-status badge-status-completed" data-request-status-for="{{ req.id }}">Completed</span>
                     {% else %}
-                      <span class="badge-status badge-status-rejected">Rejected</span>
+                      <span class="badge-status badge-status-rejected" data-request-status-for="{{ req.id }}">Rejected</span>
                     {% endif %}
                   </td>
                   <td class="text-end pe-3">
-                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#updateModal{{ req.id }}">
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
+                      data-bs-target="#requestStatusModal" data-request-id="{{ req.id }}"
+                      data-request-code="{{ req.request_code }}" data-request-status="{{ req.status }}"
+                      data-admin-notes="{{ req.admin_notes or '' }}"
+                      data-update-url="{{ url_for('admin_update_request', req_id=req.id) }}">
                       <i class="fa-solid fa-pen-to-square me-1"></i> Update
                     </button>
                     <a href="{{ url_for('request_receipt', request_code=req.request_code) }}" class="btn btn-sm btn-outline-secondary" title="View Receipt">
@@ -196,40 +201,6 @@
                   </td>
                 </tr>
 
-                <!-- Update Status Modal -->
-                <div class="modal fade" id="updateModal{{ req.id }}" tabindex="-1" aria-labelledby="modalLabel{{ req.id }}" aria-hidden="true">
-                  <div class="modal-dialog">
-                    <div class="modal-content">
-                      <form action="{{ url_for('admin_update_request', req_id=req.id) }}" method="POST">
-                        <div class="modal-header">
-                          <h5 class="modal-title" id="modalLabel{{ req.id }}">Update Status: {{ req.request_code }}</h5>
-                          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-body text-start">
-                          <div class="mb-3">
-                            <label class="form-label small fw-bold">Select Request Status</label>
-                            <select name="status" class="form-select" required>
-                              <option value="Pending" {% if req.status == 'Pending' %}selected{% endif %}>Pending</option>
-                              <option value="Approved" {% if req.status == 'Approved' %}selected{% endif %}>Approved (Scheduled)</option>
-                              <option value="In Progress" {% if req.status == 'In Progress' %}selected{% endif %}>In Progress (Out for collection)</option>
-                              <option value="Completed" {% if req.status == 'Completed' %}selected{% endif %}>Completed (Recycled)</option>
-                              <option value="Rejected" {% if req.status == 'Rejected' %}selected{% endif %}>Rejected</option>
-                            </select>
-                          </div>
-                          <div class="mb-3">
-                            <label class="form-label small fw-bold">Administrator Notes / Feedback</label>
-                            <textarea name="admin_notes" class="form-control" rows="3">{{ req.admin_notes or '' }}</textarea>
-                            <div class="form-text">Visible to the citizen on the receipt and tracking stepper.</div>
-                          </div>
-                        </div>
-                        <div class="modal-footer">
-                          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                          <button type="submit" class="btn btn-success">Save Status</button>
-                        </div>
-                      </form>
-                    </div>
-                  </div>
-                </div>
               {% endfor %}
             </tbody>
           </table>
@@ -240,9 +211,45 @@
     </div>
   </div>
 </div>
+
+<div class="modal" id="requestStatusModal" tabindex="-1" aria-labelledby="requestStatusModalTitle" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form id="requestStatusForm" action="#" method="POST">
+        <div class="modal-header">
+          <h5 class="modal-title" id="requestStatusModalTitle">Review Request</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body text-start">
+          <div id="requestStatusModalError" class="alert alert-danger d-none" role="alert"></div>
+          <div class="mb-3">
+            <label for="requestStatusSelect" class="form-label small fw-bold">Select Request Status</label>
+            <select id="requestStatusSelect" name="status" class="form-select" required>
+              <option value="Pending">Pending</option>
+              <option value="Approved">Approved (Scheduled)</option>
+              <option value="In Progress">In Progress (Out for collection)</option>
+              <option value="Completed">Completed (Recycled)</option>
+              <option value="Rejected">Rejected</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label for="requestAdminNotes" class="form-label small fw-bold">Administrator Notes / Feedback</label>
+            <textarea id="requestAdminNotes" name="admin_notes" class="form-control" rows="3"></textarea>
+            <div class="form-text">Visible to the citizen on the receipt and tracking stepper.</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+          <button type="submit" class="btn btn-success">Save Status</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block extra_scripts %}
 <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+<script src="{{ url_for('static', filename='js/request-management.js') }}"></script>
 {% endblock %}
 

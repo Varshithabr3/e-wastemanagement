@@ -2,7 +2,7 @@ import unittest
 import secrets
 from datetime import date, timedelta
 from app import app, db_session
-from models import User, Admin, EwasteItem, CollectionRequest, RecyclingCentre
+from models import User, Admin, EwasteItem, CollectionRequest, RecyclingCentre, QuizQuestion
 
 class EWasteSystemTestCase(unittest.TestCase):
     def setUp(self):
@@ -43,6 +43,72 @@ class EWasteSystemTestCase(unittest.TestCase):
         resp = self.client.get('/quiz')
         self.assertEqual(resp.status_code, 200)
         self.assertIn(b'Eco Quiz', resp.data)
+
+    def test_quiz_questions_are_served_from_database(self):
+        response = self.client.get('/api/quiz/questions')
+        self.assertEqual(response.status_code, 200)
+        questions = response.get_json()['questions']
+        self.assertEqual(len(questions), 10)
+        self.assertGreaterEqual(db_session.query(QuizQuestion).count(), 10)
+        for question in questions:
+            self.assertEqual(len(question['options']), 4)
+            self.assertGreaterEqual(question['answer'], 0)
+            self.assertLess(question['answer'], 4)
+            self.assertTrue(question['explanation'])
+
+    def test_admin_request_update_returns_json_and_persists(self):
+        unique_suffix = secrets.token_hex(4)
+        test_user = User(
+            full_name='Request Update Test',
+            email=f'request_update_{unique_suffix}@example.com',
+            phone='0000000000',
+            password_hash='test-hash',
+            city='Bengaluru'
+        )
+        db_session.add(test_user)
+        db_session.flush()
+        test_request = CollectionRequest(
+            request_code=f'EWC-TEST-{unique_suffix.upper()}',
+            user_id=test_user.id,
+            pickup_address='Test address',
+            city='Bengaluru',
+            pincode='560001',
+            preferred_date=date.today(),
+            status='Pending'
+        )
+        db_session.add(test_request)
+        db_session.commit()
+        user_id = test_user.id
+        request_id = test_request.id
+        request_code = test_request.request_code
+
+        try:
+            with self.client.session_transaction() as session:
+                session['admin_id'] = 1
+
+            page = self.client.get('/admin/requests')
+            self.assertEqual(page.status_code, 200)
+            self.assertEqual(page.data.count(b'id="requestStatusModal"'), 1)
+
+            response = self.client.post(
+                f'/admin/requests/update/{request_id}',
+                json={'status': 'Approved', 'admin_notes': 'Pickup confirmed'},
+                headers={'X-Requested-With': 'XMLHttpRequest'}
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.get_json()['request']['status'], 'Approved')
+
+            tracked_request = db_session.get(CollectionRequest, request_id)
+            self.assertEqual(tracked_request.status, 'Approved')
+            self.assertEqual(tracked_request.admin_notes, 'Pickup confirmed')
+
+            tracking_page = self.client.get(f'/request/track/{request_code}')
+            self.assertIn(b'Status: Approved', tracking_page.data)
+            self.assertIn(b'Pickup confirmed', tracking_page.data)
+        finally:
+            db_session.delete(db_session.get(CollectionRequest, request_id))
+            db_session.delete(db_session.get(User, user_id))
+            db_session.commit()
 
     def test_02_multi_user_registration_and_independent_login(self):
         """Test registration with at least three different email addresses and verify all three can log in independently."""

@@ -236,3 +236,24 @@ class AwarenessContent(Base):
             'health_hazard': self.health_hazard or '',
             'environmental_hazard': self.environmental_hazard or ''
         }
+
+class QuizQuestion(Base):
+    __tablename__ = 'quiz_questions'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    question = Column(String(255), nullable=False, unique=True)
+    option_a = Column(String(255), nullable=False)
+    option_b = Column(String(255), nullable=False)
+    option_c = Column(String(255), nullable=False)
+    option_d = Column(String(255), nullable=False)
+    correct_option = Column(Integer, nullable=False)
+    explanation = Column(Text, nullable=False)
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'question': self.question,
+            'options': [self.option_a, self.option_b, self.option_c, self.option_d],
+            'answer': self.correct_option,
+            'explanation': self.explanation
+        }
